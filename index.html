@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Connect the Dots</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --text: #1d1d24;
+    --muted: #6f6d7a;
+    --accent: #7c5cff;
+    --accent-soft: #ece7ff;
+    --green: #1e9e5a;
+    --border: #e5e3ec;
+    --shadow: 0 10px 30px rgba(40, 30, 90, 0.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14131a;
+      --surface: #1f1e28;
+      --text: #edecef;
+      --muted: #9c99a8;
+      --accent: #9d85ff;
+      --accent-soft: #2c2447;
+      --green: #4cc484;
+      --border: #32303d;
+      --shadow: 0 0 30px rgba(0, 0, 0, 0.45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 560px;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  header { text-align: center; margin: 8px 0 18px; }
+  header h1 { margin: 0; font-size: 1.6rem; letter-spacing: 0.02em; }
+  header h1 .spark { color: var(--accent); }
+  header p { margin: 6px 0 0; color: var(--muted); font-size: 0.9rem; }
+  .hidden { display: none !important; }
+
+  /* menu */
+  .menu-note { text-align: center; color: var(--muted); font-size: 0.85rem; margin: 0 0 12px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .pcard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 16px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+  .pcard:active { transform: scale(0.97); }
+  .pcard .emo { font-size: 2.1rem; line-height: 1; }
+  .pcard .nm { font-weight: 700; font-size: 0.95rem; }
+  .pcard .meta { color: var(--muted); font-size: 0.75rem; }
+  .pcard .done-badge {
+    color: var(--green);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  /* game screen */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .back-btn {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .counter { margin-left: auto; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+  .progress {
+    height: 6px;
+    background: var(--accent-soft);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .progress .fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .board {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 10px;
+  }
+  .tip { text-align: center; color: var(--muted); font-size: 0.82rem; margin: 12px 4px 0; }
+
+  /* numberlink board */
+  .nlsvg { display: block; width: 100%; height: auto; touch-action: none; }
+  .nlcell { fill: none; stroke: var(--border); stroke-width: 0.35; }
+  .nlpath { fill: none; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.9; pointer-events: none; }
+  .nlnumbg { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 0.6; pointer-events: none; }
+  .nlnum { fill: var(--text); font-size: 5px; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+
+  /* overlay */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 8, 20, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 30;
+  }
+  .end-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 26px 22px 22px;
+    max-width: 340px;
+    width: 100%;
+    text-align: center;
+  }
+  .end-card .big { font-size: 3.4rem; line-height: 1; }
+  .end-card h2 { margin: 10px 0 4px; font-size: 1.35rem; }
+  .end-card .sub { color: var(--muted); font-size: 0.88rem; margin: 0 0 18px; }
+  .end-actions { display: flex; flex-direction: column; gap: 10px; }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 18px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 10px 18px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* confetti (lite: plain rects, capped count) */
+  .cf {
+    position: fixed;
+    top: -14px;
+    width: 7px;
+    height: 12px;
+    border-radius: 2px;
+    z-index: 40;
+    pointer-events: none;
+    animation: cfall 2.3s linear forwards;
+  }
+  @keyframes cfall {
+    to { transform: translateY(112vh) rotate(680deg); opacity: 0.85; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Connect <span class="spark">the Dots</span></h1>
+    <p>Link the number pairs without crossing. Fill the whole board.</p>
+  </header>
+
+  <!-- menu -->
+  <section id="menu">
+    <p class="menu-note" id="menu-note"></p>
+    <div class="grid" id="grid-nl"></div>
+  </section>
+
+  <!-- game -->
+  <section id="game" class="hidden">
+    <div class="topbar">
+      <button class="back-btn" id="back-btn">&larr; Menu</button>
+      <span class="counter" id="counter"></span>
+    </div>
+    <div class="progress"><div class="fill" id="progress-fill"></div></div>
+    <div class="board" id="board"></div>
+    <p class="tip" id="tip"></p>
+  </section>
+</div>
+
+<!-- end overlay -->
+<div class="overlay hidden" id="overlay">
+  <div class="end-card">
+    <div class="big" id="end-emo"></div>
+    <h2 id="end-name"></h2>
+    <p class="sub" id="end-sub"></p>
+    <div class="end-actions">
+      <button class="btn-primary" id="btn-next">Next</button>
+      <button class="btn-ghost" id="btn-replay">Play again</button>
+      <button class="btn-ghost" id="btn-menu">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const E = (...c) => String.fromCodePoint(...c);
+
+const NL_LEVELS = [
+  { rows: 4, cols: 4, pairs: [[[1,0],[3,1]],[[0,0],[0,2]],[[1,2],[1,1]],[[3,2],[0,3]]] },
+  { rows: 4, cols: 4, pairs: [[[1,1],[2,1]],[[0,3],[2,2]],[[0,0],[3,3]],[[0,1],[1,2]]] },
+  { rows: 4, cols: 5, pairs: [[[1,2],[2,2]],[[3,4],[3,3]],[[0,0],[0,3]],[[2,4],[0,4]],[[3,2],[2,1]]] },
+  { rows: 4, cols: 5, pairs: [[[2,0],[1,1]],[[3,0],[3,2]],[[0,4],[2,3]],[[1,2],[1,3]],[[2,2],[2,1]]] },
+  { rows: 5, cols: 5, pairs: [[[3,3],[3,2]],[[0,0],[2,0]],[[4,1],[1,3]],[[2,4],[0,1]],[[3,0],[4,0]],[[3,4],[4,4]]] },
+  { rows: 5, cols: 5, pairs: [[[4,2],[3,2]],[[0,2],[1,1]],[[0,4],[2,3]],[[2,1],[0,0]],[[3,3],[3,4]],[[2,2],[0,3]],[[4,4],[4,3]]] },
+  { rows: 5, cols: 6, pairs: [[[2,0],[4,2]],[[0,5],[1,5]],[[3,4],[2,5]],[[1,1],[0,2]],[[1,4],[2,3]],[[3,2],[0,4]]] },
+  { rows: 5, cols: 6, pairs: [[[1,1],[2,1]],[[3,4],[2,4]],[[1,2],[0,3]],[[4,3],[3,1]],[[2,2],[2,3]],[[0,0],[0,2]],[[3,0],[4,2]],[[1,4],[0,4]]] },
+  { rows: 6, cols: 6, pairs: [[[4,4],[5,3]],[[3,2],[3,3]],[[3,1],[4,1]],[[2,5],[1,4]],[[1,2],[0,0]],[[0,4],[1,5]],[[3,4],[3,5]],[[5,0],[4,3]]] },
+  { rows: 6, cols: 6, pairs: [[[1,4],[2,5]],[[0,0],[3,1]],[[3,5],[4,4]],[[2,2],[5,2]],[[1,2],[1,1]],[[4,3],[2,4]],[[5,0],[3,0]],[[4,5],[5,3]]] },
+  { rows: 6, cols: 6, pairs: [[[5,2],[3,2]],[[1,2],[4,1]],[[0,0],[0,3]],[[2,5],[2,4]],[[2,0],[4,0]],[[4,3],[4,5]],[[4,4],[3,5]],[[3,3],[0,4]],[[5,1],[5,0]]] },
+  { rows: 6, cols: 7, pairs: [[[1,1],[5,2]],[[2,4],[0,3]],[[5,4],[2,2]],[[1,3],[5,0]],[[1,6],[2,6]],[[3,2],[5,3]],[[0,6],[0,5]]] },
+  { rows: 6, cols: 7, pairs: [[[0,3],[0,4]],[[2,2],[1,0]],[[1,5],[0,5]],[[2,1],[3,0]],[[5,3],[4,1]],[[4,5],[3,4]],[[3,6],[1,3]],[[0,2],[0,0]],[[4,2],[3,1]]] },
+  { rows: 7, cols: 7, pairs: [[[6,6],[4,6]],[[6,0],[6,3]],[[5,4],[6,4]],[[1,0],[0,1]],[[0,4],[2,0]],[[1,3],[2,4]],[[3,2],[3,5]],[[2,2],[2,3]],[[2,5],[3,6]],[[4,5],[5,3]]] },
+  { rows: 7, cols: 7, pairs: [[[1,2],[0,3]],[[5,5],[5,4]],[[3,5],[5,2]],[[1,1],[4,1]],[[6,0],[3,3]],[[1,6],[0,6]],[[3,6],[6,6]],[[0,4],[1,3]],[[4,0],[3,0]],[[2,5],[2,6]]] },
+  { rows: 7, cols: 7, pairs: [[[0,4],[1,0]],[[5,5],[2,3]],[[4,0],[6,1]],[[2,2],[3,1]],[[6,4],[3,6]],[[1,5],[2,5]],[[0,5],[0,6]],[[2,4],[1,1]],[[5,4],[3,2]],[[4,1],[5,1]],[[3,5],[3,4]]] },
+  { rows: 7, cols: 7, pairs: [[[5,2],[4,1]],[[6,3],[6,1]],[[3,6],[1,6]],[[1,3],[1,5]],[[2,0],[0,6]],[[2,4],[3,4]],[[6,0],[5,1]],[[6,5],[6,4]],[[5,3],[6,6]],[[2,3],[3,3]],[[4,6],[2,5]],[[3,0],[4,0]]] },
+  { rows: 7, cols: 7, pairs: [[[0,0],[1,1]],[[6,2],[5,3]],[[1,5],[2,4]],[[5,1],[4,2]],[[1,2],[0,3]],[[3,6],[3,4]],[[2,1],[1,0]],[[0,4],[4,3]],[[6,6],[5,4]],[[5,5],[4,4]],[[4,1],[6,1]],[[5,6],[4,6]],[[0,5],[2,6]]] },
+  { rows: 7, cols: 7, pairs: [[[5,4],[3,5]],[[3,0],[6,2]],[[1,5],[2,3]],[[4,2],[3,3]],[[0,6],[0,3]],[[0,0],[1,1]],[[2,1],[3,1]],[[1,4],[0,2]],[[1,6],[4,6]],[[3,4],[4,4]],[[2,0],[1,0]],[[5,2],[6,3]]] },
+  { rows: 7, cols: 7, pairs: [[[1,5],[3,5]],[[2,3],[1,4]],[[4,3],[3,2]],[[2,0],[0,0]],[[0,4],[2,1]],[[4,5],[6,4]],[[0,2],[1,1]],[[4,2],[6,1]],[[3,6],[4,6]],[[5,3],[3,4]],[[0,6],[0,5]],[[6,3],[6,2]],[[4,0],[3,0]],[[6,0],[5,0]]] }
+];
+
+// first two pairs are the brown Lhasa Apso dogs, so their lines are brown too
+const NL_COLORS = ['#b5773a', '#7a4a2b', '#ff9ecb', '#4cc484', '#56ccf2', '#ffd166', '#c792ea', '#ff9f43', '#5aa7e0', '#e05d5d', '#9d85ff', '#1e9e5a'];
+
+// Sol, Luna, Maui, Julie first, then extra unique pair icons up to 14 pairs
+// Sol and Luna are both brown Lhasa Apso: dog face and dog body, no poodle
+const NL_ICONS = [
+  E(0x1F436), E(0x1F415), E(0x1F467), E(0x1F466),
+  E(0x2764, 0xFE0F), E(0x1F499), E(0x1F31F), E(0x1F9B4),
+  E(0x1F43E), E(0x1F49C), E(0x1F49B), E(0x1F49A),
+  E(0x1F340), E(0x1F380)
+];
+const NL_CARD = [E(0x1F436), E(0x1F415), E(0x1F467), E(0x1F466)];
+
+const $ = id => document.getElementById(id);
+const state = { cur: -1, t0: 0, nlDone: new Set(), nl: {}, nlDrag: null, moves: 0, nlMax: 0, nlLock: false };
+
+function loadDone() {
+  try {
+    const raw = localStorage.getItem('cdt-nl2');
+    if (raw) JSON.parse(raw).forEach(id => state.nlDone.add(id));
+  } catch (e) { /* private mode */ }
+}
+function saveDone() {
+  try { localStorage.setItem('cdt-nl2', JSON.stringify([...state.nlDone])); } catch (e) { /* private mode */ }
+}
+
+function renderMenu() {
+  $('menu').classList.remove('hidden');
+  $('game').classList.add('hidden');
+  $('menu-note').textContent = state.nlDone.size + ' of ' + NL_LEVELS.length + ' solved';
+  const gn = $('grid-nl');
+  gn.innerHTML = '';
+  NL_LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button');
+    b.className = 'pcard';
+    const done = state.nlDone.has('nl' + i);
+    b.innerHTML =
+      '<div class="emo">' + NL_CARD[i % NL_CARD.length] + '</div>' +
+      '<div class="nm">Level ' + (i + 1) + '</div>' +
+      '<div class="meta">' + lv.rows + '×' + lv.cols + ' · ' + lv.pairs.length + ' pairs</div>' +
+      (done ? '<div class="done-badge">✓ solved</div>' : '');
+    b.addEventListener('click', () => startNL(i));
+    gn.appendChild(b);
+  });
+}
+
+function startNL(i) {
+  state.cur = i;
+  state.nl = {};
+  state.nlDrag = null;
+  state.moves = 0;
+  state.nlLock = false;
+  state.t0 = Date.now();
+  const lv = NL_LEVELS[i];
+  // perfect play costs (cells - pairs) steps; give 25% slack before the restart kicks in
+  state.nlMax = Math.ceil((lv.rows * lv.cols - lv.pairs.length) * 1.25);
+  const C = 10;
+  $('menu').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  $('overlay').classList.add('hidden');
+  $('tip').textContent = 'Drag from an icon to its twin. Link every pair and fill the whole board.';
+
+  let s = '<svg class="nlsvg" id="nlsvg" viewBox="0 0 ' + (lv.cols * C) + ' ' + (lv.rows * C) + '">';
+  for (let r = 0; r < lv.rows; r++) {
+    for (let c = 0; c < lv.cols; c++) {
+      s += '<rect class="nlcell" x="' + (c * C) + '" y="' + (r * C) + '" width="' + C + '" height="' + C + '"/>';
+    }
+  }
+  s += '<g id="nlpaths"></g>';
+  lv.pairs.forEach((pr, k) => {
+    pr.forEach(p => {
+      s += '<circle class="nlnumbg" cx="' + (p[1] * C + C / 2) + '" cy="' + (p[0] * C + C / 2) + '" r="3.5"/>' +
+           '<text class="nlnum" x="' + (p[1] * C + C / 2) + '" y="' + (p[0] * C + C / 2) + '">' + NL_ICONS[k % NL_ICONS.length] + '</text>';
+    });
+  });
+  s += '</svg>';
+  $('board').innerHTML = s;
+  $('nlsvg').addEventListener('pointerdown', nlDown);
+  $('nlsvg').addEventListener('pointermove', nlMove);
+  updateHud();
+}
+
+function nlCell(ev) {
+  const svg = $('nlsvg');
+  const rect = svg.getBoundingClientRect();
+  const lv = NL_LEVELS[state.cur];
+  const C = 10;
+  const x = (ev.clientX - rect.left) * (lv.cols * C) / rect.width;
+  const y = (ev.clientY - rect.top) * (lv.rows * C) / rect.height;
+  const c = Math.floor(x / C), r = Math.floor(y / C);
+  if (r < 0 || r >= lv.rows || c < 0 || c >= lv.cols) return null;
+  return [r, c];
+}
+
+function nlNumAt(r, c) {
+  const lv = NL_LEVELS[state.cur];
+  for (let i = 0; i < lv.pairs.length; i++) {
+    if (lv.pairs[i][0][0] === r && lv.pairs[i][0][1] === c) return i + 1;
+    if (lv.pairs[i][1][0] === r && lv.pairs[i][1][1] === c) return i + 1;
+  }
+  return 0;
+}
+
+function nlPathAt(r, c) {
+  for (const k in state.nl) {
+    const cells = state.nl[k];
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i][0] === r && cells[i][1] === c) return { n: +k, i };
+    }
+  }
+  return null;
+}
+
+function nlComplete(n) {
+  const cells = state.nl[n];
+  if (!cells || cells.length < 2) return false;
+  const p = NL_LEVELS[state.cur].pairs[n - 1];
+  const a = cells[0], b = cells[cells.length - 1];
+  const is0 = c => c[0] === p[0][0] && c[1] === p[0][1];
+  const is1 = c => c[0] === p[1][0] && c[1] === p[1][1];
+  return (is0(a) && is1(b)) || (is1(a) && is0(b));
+}
+
+function nlDoneCount() {
+  let c = 0;
+  for (let i = 1; i <= NL_LEVELS[state.cur].pairs.length; i++) if (nlComplete(i)) c++;
+  return c;
+}
+
+function nlCovered() {
+  let n = 0;
+  for (const k in state.nl) n += state.nl[k].length;
+  return n;
+}
+
+function nlDown(ev) {
+  if (state.nlLock) return;
+  const cell = nlCell(ev);
+  if (!cell) return;
+  ev.preventDefault();
+  try { $('nlsvg').setPointerCapture(ev.pointerId); } catch (e) { /* older browsers */ }
+  const num = nlNumAt(cell[0], cell[1]);
+  if (num) {
+    state.nl[num] = [cell];
+    state.nlDrag = num;
+  } else {
+    const f = nlPathAt(cell[0], cell[1]);
+    if (!f) return;
+    state.nl[f.n] = state.nl[f.n].slice(0, f.i + 1);
+    state.nlDrag = f.n;
+  }
+  renderNLPaths();
+  updateHud();
+}
+
+function nlTryStep(n, cell) {
+  const lv = NL_LEVELS[state.cur];
+  if (cell[0] < 0 || cell[0] >= lv.rows || cell[1] < 0 || cell[1] >= lv.cols) return false;
+  for (const k in state.nl) {
+    if (+k === n) continue;
+    if (state.nl[k].some(p => p[0] === cell[0] && p[1] === cell[1])) return false;
+  }
+  const num = nlNumAt(cell[0], cell[1]);
+  if (num && num !== n) return false;
+  state.nl[n].push(cell);
+  state.moves++;
+  return true;
+}
+
+function nlMove(ev) {
+  if (state.nlLock) return;
+  const n = state.nlDrag;
+  if (!n) return;
+  const cell = nlCell(ev);
+  if (!cell) return;
+  let changed = false;
+  // step the path toward the pointer so fast moves still connect every crossed cell
+  for (let guard = 0; guard < 60; guard++) {
+    const path = state.nl[n];
+    const last = path[path.length - 1];
+    if (last[0] === cell[0] && last[1] === cell[1]) break;
+    const idx = path.findIndex(p => p[0] === cell[0] && p[1] === cell[1]);
+    if (idx >= 0) {
+      path.length = idx + 1;
+      changed = true;
+      break;
+    }
+    if (nlComplete(n)) break; // path already reaches its twin
+    const dr = Math.sign(cell[0] - last[0]);
+    const dc = Math.sign(cell[1] - last[1]);
+    const tries = [];
+    if (Math.abs(cell[0] - last[0]) >= Math.abs(cell[1] - last[1])) {
+      if (dr) tries.push([last[0] + dr, last[1]]);
+      if (dc) tries.push([last[0], last[1] + dc]);
+    } else {
+      if (dc) tries.push([last[0], last[1] + dc]);
+      if (dr) tries.push([last[0] + dr, last[1]]);
+    }
+    let added = false;
+    for (let t = 0; t < tries.length; t++) {
+      if (nlTryStep(n, tries[t])) { added = true; changed = true; break; }
+    }
+    if (!added) break;
+  }
+  if (changed) {
+    renderNLPaths();
+    updateHud();
+    const lv = NL_LEVELS[state.cur];
+    const won = nlDoneCount() === lv.pairs.length && nlCovered() === lv.rows * lv.cols;
+    if (!won && state.moves > state.nlMax) {
+      state.nlDrag = null;
+      state.nlLock = true;
+      $('tip').textContent = 'Out of moves! Starting this level again...';
+      setTimeout(() => startNL(state.cur), 900);
+    }
+  }
+}
+
+function nlUp() {
+  if (!state.nlDrag) return;
+  state.nlDrag = null;
+  checkNLWin();
+}
+
+function renderNLPaths() {
+  let s = '';
+  for (const k in state.nl) {
+    const cells = state.nl[k];
+    if (cells.length < 2) continue;
+    s += '<polyline class="nlpath" stroke="' + NL_COLORS[(+k - 1) % NL_COLORS.length] + '" points="' +
+      cells.map(p => (p[1] * 10 + 5) + ',' + (p[0] * 10 + 5)).join(' ') + '"/>';
+  }
+  $('nlpaths').innerHTML = s;
+}
+
+function checkNLWin() {
+  const lv = NL_LEVELS[state.cur];
+  if (nlDoneCount() < lv.pairs.length) return;
+  if (nlCovered() < lv.rows * lv.cols) return;
+  state.nlDone.add('nl' + state.cur);
+  saveDone();
+  const secs = Math.round((Date.now() - state.t0) / 1000);
+  $('end-emo').textContent = E(0x1F49E);
+  $('end-name').textContent = 'Level ' + (state.cur + 1) + ' cleared!';
+  $('end-sub').textContent = 'Solved in ' + secs + 's';
+  $('btn-next').textContent = state.cur === NL_LEVELS.length - 1 ? 'Back to menu' : 'Next level';
+  setTimeout(() => $('overlay').classList.remove('hidden'), 500);
+  confetti();
+}
+
+function updateHud() {
+  const lv = NL_LEVELS[state.cur];
+  const total = lv.rows * lv.cols;
+  $('counter').textContent = nlDoneCount() + ' / ' + lv.pairs.length + ' pairs  ·  ' +
+    Math.round(nlCovered() / total * 100) + '% filled  ·  ' + state.moves + '/' + state.nlMax + ' moves';
+  $('progress-fill').style.width = (nlCovered() / total * 100) + '%';
+}
+
+function confetti() {
+  const colors = ['#7c5cff', '#ffd166', '#4cc484', '#ff6b81', '#56ccf2'];
+  for (let i = 0; i < 22; i++) {
+    const s = document.createElement('span');
+    s.className = 'cf';
+    s.style.left = (4 + Math.random() * 92) + 'vw';
+    s.style.background = colors[i % colors.length];
+    s.style.animationDelay = (Math.random() * 0.5) + 's';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 3000);
+  }
+}
+
+$('back-btn').addEventListener('click', renderMenu);
+$('btn-menu').addEventListener('click', renderMenu);
+$('btn-replay').addEventListener('click', () => startNL(state.cur));
+$('btn-next').addEventListener('click', () => {
+  if (state.cur === NL_LEVELS.length - 1) renderMenu();
+  else startNL(state.cur + 1);
+});
+window.addEventListener('pointerup', nlUp);
+window.addEventListener('pointercancel', nlUp);
+
+loadDone();
+renderMenu();
+</script>
+</body>
+</html>
